@@ -1790,7 +1790,16 @@ void MainWindow::SetMenuVisible(bool state)
 	if (m_menu_visible == state)
 		return;
 
+#if !BOOST_OS_MACOS
 	SetMenuBar(state ? m_menuBar : nullptr);
+#else
+	// macOS has a single global menu bar and the system already hides it by itself in
+	// native fullscreen (see EnableFullScreenView). SetMenuBar(nullptr) does not hide the
+	// menu bar there, it detaches it, taking the application menu that provides Quit with
+	// it. Every menu and Cmd+Q then stop working, and the only path that would restore
+	// them is gated behind the fullscreen_menubar option, so with that off the window is
+	// left with no way back. Track the state but leave the menu bar attached.
+#endif
 	m_menu_visible = state;
 }
 

@@ -233,7 +233,15 @@ if(UNIX AND NOT APPLE)
 endif()
 
 if (ENABLE_WXWIDGETS)
-	find_package(wxWidgets 3.3 REQUIRED COMPONENTS base core gl propgrid xrc)
+	# The gl component is only needed for OpenGLCanvas, which is itself gated on
+	# ENABLE_OPENGL. Requesting it unconditionally pulls libGL/libGLU into the link,
+	# which on macOS resolves to whatever mesa/XQuartz happens to be installed on the
+	# build machine and makes the resulting binary non-portable.
+	set(CEMU_WX_COMPONENTS base core propgrid xrc)
+	if (ENABLE_OPENGL)
+		list(APPEND CEMU_WX_COMPONENTS gl)
+	endif()
+	find_package(wxWidgets 3.3 REQUIRED COMPONENTS ${CEMU_WX_COMPONENTS})
 endif()
 
 if (ENABLE_CUBEB)

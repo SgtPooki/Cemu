@@ -102,6 +102,15 @@ bool DSUControllerProvider::connect()
 		m_socket.open(ip::udp::v4());
 		m_socket.bind(ip::udp::endpoint(ip::udp::v4(), 0));
 		m_socketWakeupEndpoint = ip::udp::endpoint(boost::asio::ip::address_v4::loopback(), m_socket.local_endpoint().port());
+		// Bound the blocking receive_from() in reader_thread() so it periodically re-checks
+		// m_running. Without this the destructor's join() relies solely on the (lossy, UDP)
+		// wakeup packet and can deadlock the process during exit.
+#if BOOST_OS_WINDOWS
+		DWORD recvTimeout = 250; // ms
+#else
+		struct timeval recvTimeout{0, 250 * 1000};
+#endif
+		setsockopt(m_socket.native_handle(), SOL_SOCKET, SO_RCVTIMEO, (const char*)&recvTimeout, sizeof(recvTimeout));
 		// reset data
 		m_state = {};
 		m_prev_state = {};

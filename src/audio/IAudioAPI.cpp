@@ -110,14 +110,26 @@ AudioAPIPtr IAudioAPI::CreateDeviceFromConfig(AudioType type, sint32 rate, sint3
 
 	auto& config = GetConfig();
 
-	const auto audio_api = (IAudioAPI::AudioAPI)config.audio_api;
+	auto audio_api = (IAudioAPI::AudioAPI)config.audio_api;
 	auto selectedDevice = GetDeviceFromType(type);
 
 	if (selectedDevice.empty())
 		return {};
 
+	// The configured backend may not exist on this platform, e.g. a config carrying the
+	// DirectSound default (0) onto macOS/Linux. Fall back instead of failing to start audio.
+	if (!IAudioAPI::IsAudioAPIAvailable(audio_api))
+	{
+		const auto fallback = std::find(s_availableApis.begin(), s_availableApis.end(), true);
+		if (fallback == s_availableApis.end())
+			throw std::runtime_error("no audio backend is available on this platform");
+		const auto fallbackApi = (IAudioAPI::AudioAPI)std::distance(s_availableApis.begin(), fallback);
+		cemuLog_log(LogType::Force, "Configured audio API {} is unavailable, falling back to {}", (sint32)audio_api, (sint32)fallbackApi);
+		audio_api = fallbackApi;
+		config.audio_api = (sint32)fallbackApi;
+	}
+
 	IAudioAPI::DeviceDescriptionPtr device_description;
-	if (IAudioAPI::IsAudioAPIAvailable(audio_api))
 	{
 		auto devices = IAudioAPI::GetDevices(audio_api);
 		const auto it = std::find_if(devices.begin(), devices.end(), [&selectedDevice](const auto& d) { return d->GetIdentifier() == selectedDevice; });
